@@ -50,7 +50,7 @@ QUIET_WARN_MINUTES = 10   # Warn if nothing is received for this long.
 SHOW_ALL = False          # True: print every packet heard (same as typing /all).
 # ===============================================================================
 
-VERSION = "2.3"
+VERSION = "2.4"
 
 import argparse
 import asyncio

@@ -17,7 +17,7 @@ STALE_HOURS = 24          # A repeater the analyzer hasn't heard for this long i
 MESSAGE_TEXT = "Path test"    # What /find try sends.
 # ========================================================
 
-VERSION = "2.3"
+VERSION = "2.4"
 
 import json
 import math

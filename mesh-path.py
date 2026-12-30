@@ -39,12 +39,18 @@ ADVERT_CHECK_SECONDS = 60  # How often to see if a timed advert is due.
 # saved in mesh_settings.json.
 DEFAULTS = {"tries": 10, "switch": 4, "floodtries": 3, "muted": [], "sound": "on", "volume": 50,
             "flood": [],   # who /set flood was used for
+            "own": {},     # key -> the delivery settings that differ for that contact
             "floodafter": 0, "setup": False, "home": "", "start_in": "", "person": "",
             "analyzer": "", "analyzer_key": "", "trusted": [], "advert_zero": 0, "advert_flood": 0,
             "advert_last": {}, "presets": {}, "radio_was": {}}
+# The delivery settings, which can differ by contact: the lowest and highest, and how they read.
+DELIVERY = {"tries": (1, 30, "Tries when a path is known"),
+            "switch": (1, 30, "Tries on the set path before rotating to other good paths"),
+            "floodtries": (1, 10, "Floods when no path is known"),
+            "floodafter": (0, 10, "Floods after all paths fail")}
 # ===============================================================================
 
-VERSION = "2.3"
+VERSION = "2.4"
 
 import argparse
 import asyncio
@@ -223,32 +229,40 @@ copied to the clipboard if possible. Another mesh-path user pastes it in to add 
 is for a phone app. A public key isn't secret: your radio's adverts contain it. mesh-path
 would take the line as a command, so to send it as a message, leave off the leading / and tell
 the recipient to restore it."""),
-    "tries": ("/tries [N]", "set the maximum tries when a path is known", """
-   /tries        show the setting
-   /tries 10     the default
+    "tries": ("/tries [all] [N]", "set the maximum tries when a path is known", """
+   /tries            show the setting, and any contacts that differ
+   /tries 15         for the contact that path commands apply to
+   /tries all 15     for all contacts, now and later. It replaces any set separately.
+The default is 10. /target selects a contact without changing the conversation. A message uses
+the settings in effect when its first try goes out.
+
 The set path gets the first tries (see /help switch). The rest rotate among your other paths
 marked good, and the radio's set path is restored afterward. With no other good paths, every
 try uses the set path. Each try adds to the record that /paths shows. If the radio has no path
 to the contact, the best proven path on the list is used. If the list has none, the message
 goes by flood, and /floodtries applies instead. See also /help floodafter. The wait after each
 try is 1.2 times the radio's own timeout estimate, and after the last one, another 10 seconds."""),
-    "switch": ("/switch [N]", "set the tries before rotating to other good paths", """
-   /switch       show the setting
-   /switch 4     the default: the set path gets the first 4 tries
-See /help tries. To prevent rotation, set it as high as /tries."""),
-    "floodtries": ("/floodtries [N]", "set the maximum floods when no path is known", """
-   /floodtries       show the setting
-   /floodtries 3     the default
-Every repeater that hears a flood relays it, so this is kept low. It applies only when neither
-the radio nor the list has a proven path to the contact. When a flood is acknowledged, the
-radio normally learns a path, which is added to the list. To flood deliberately, see /set
-flood. To flood after paths fail, see /help floodafter."""),
-    "floodafter": ("/floodafter [N]", "set the maximum floods after all paths fail", """
-   /floodafter       show the setting
-   /floodafter 0     never (the default)
-   /floodafter 2     if no try along a path is acknowledged, flood up to 2 times
-The radio's set path is restored afterward. If a flood is acknowledged, the path it took is
-added to the list, and its number is shown for use with /set."""),
+    "switch": ("/switch [all] [N]", "set the tries before rotating to other good paths", """
+   /switch           show the setting, and any contacts that differ
+   /switch 6         for the contact that path commands apply to
+   /switch all 6     for all contacts, now and later. It replaces any set separately.
+The set path gets this many tries, 4 by default, before the rest rotate. See /help tries. To
+prevent rotation, set it as high as /tries."""),
+    "floodtries": ("/floodtries [all] [N]", "set the maximum floods when no path is known", """
+   /floodtries           show the setting, and any contacts that differ
+   /floodtries 1         for the contact that path commands apply to
+   /floodtries all 1     for all contacts, now and later. It replaces any set separately.
+The default is 3. Every repeater that hears a flood relays it, so this is kept low. It applies
+only when neither the radio nor the list has a proven path to the contact. When a flood is
+acknowledged, the radio normally learns a path, which is added to the list. To flood
+deliberately, see /set flood. To flood after paths fail, see /help floodafter."""),
+    "floodafter": ("/floodafter [all] [N]", "set the maximum floods after all paths fail", """
+   /floodafter           show the setting, and any contacts that differ
+   /floodafter 2         for the contact that path commands apply to
+   /floodafter all 2     for all contacts, now and later. It replaces any set separately.
+The default is 0, or never. With 2, a message that isn't acknowledged along any path is then
+flooded up to 2 times. The radio's set path is restored afterward. If a flood is acknowledged,
+the path it took is added to the list, and its number is shown for use with /set."""),
     "paths": ("/paths [NAME] [all]", "list paths in both directions", """
    /paths           for the contact that path commands apply to
    /paths bob       for another contact
@@ -519,7 +533,8 @@ class Finish(Completer):
              "advert": lambda a: ["zero", "flood"], "position": lambda a: ["show", "hide"],
              "auto-add": lambda a: ["on", "off", "people", "repeaters", "rooms", "sensors"],
              "help": lambda a: list(HELP), "history": lambda a: ["all", "*"], "find": lambda a: ["try", "stop", "add"], "set": lambda a: ["flood"],
-             "contacts": lambda a: ["repeaters", "rooms", "sensors", "favorites", "all"]}
+             "contacts": lambda a: ["repeaters", "rooms", "sensors", "favorites", "all"],
+             **{c: lambda a: ["all"] for c in DELIVERY}}
 
     def __init__(self, app):
         self.app = app
@@ -959,6 +974,9 @@ class App(st.Station, rm.Remote, sh.Sharing):
             if self.settings["sound"] not in ("on", "off", "dm"):
                 self.settings["sound"] = "on"
             self.settings["volume"] = self.sounds.volume = max(0, min(100, self.settings["volume"]))
+            self.settings["own"] = {k: ok for k, d in self.settings["own"].items() if isinstance(d, dict)
+                                    and (ok := {n: v for n, v in d.items() if n in DELIVERY and type(v) is int
+                                                and DELIVERY[n][0] <= v <= DELIVERY[n][1]})}
         except FileNotFoundError:
             pass
         except (OSError, ValueError, AttributeError):
@@ -1452,6 +1470,10 @@ class App(st.Station, rm.Remote, sh.Sharing):
             self.log(re=m["id"], result=result)
             self.redraw()
 
+    def limit(self, name, key=""):
+        """A delivery setting, as it applies to one contact."""
+        return self.settings["own"].get(key, {}).get(name, self.settings[name])
+
     def plan(self, who, key, home):
         """The path for each try: [(its number or None, path)]. A path of None is a flood."""
         listed, ranked = {}, []
@@ -1462,24 +1484,24 @@ class App(st.Station, rm.Remote, sh.Sharing):
                 ranked = [e for e, _t, _s in pl.ranked(book, who, "to", ps.read_results(), False)]
         except ps.StoreError:
             pass
-        n = self.settings["tries"]
+        n = self.limit("tries", key)
         if home is None and key in self.settings["flood"]:
-            return [(None, None)] * self.settings["floodtries"]
+            return [(None, None)] * self.limit("floodtries", key)
         if home is None:
             # Not a mirror or a suggestion that's never been proven: a flood is likelier to find a way.
             best = next((e for st in ("good", "candidate", "heard") for e in ranked if e["status"] == st
                          and not (st == "heard" and e.get("found_by") in ("mirror", "/find", "suggested"))), None)
             if best is None:
-                return [(None, None)] * self.settings["floodtries"]
+                return [(None, None)] * self.limit("floodtries", key)
             home = best["path"]
-        first = min(self.settings["switch"], n)
+        first = min(self.limit("switch", key), n)
         others = [e for e in ranked if e["status"] == "good" and e["path"] != home]
         no = listed[home]["no"] if home in listed else None
         out = [(no, home)] * (first if others else n)
         while len(out) < n:
             e = others[(len(out) - first) % len(others)]
             out.append((e["no"], e["path"]))
-        return out + [(None, None)] * self.settings["floodafter"]
+        return out + [(None, None)] * self.limit("floodafter", key)
 
     async def deliver(self, m):
         """Send one private message, however many tries it takes. Returns what happened."""
@@ -2061,31 +2083,77 @@ class App(st.Station, rm.Remote, sh.Sharing):
             raise Problem("The radio didn't report its public key.")
         self.give({"adv_name": self.name, "public_key": self.store.me_key.lower(), "type": 1})
 
-    def number(self, name, rest, top, words):
-        if rest:
-            if not rest.isdigit() or not 1 <= int(rest) <= top:
-                raise Problem(f"Give a number from 1 to {top}, as in /{name} {DEFAULTS[name]}")
-            self.settings[name] = int(rest)
+    def name_for(self, key):
+        """A contact's name, even if this radio doesn't have them."""
+        return self.contacts.get(key, {}).get("adv_name") or self.book_name(key) or key[:8]
+
+    def differ(self, name, but=""):
+        """The contacts with their own number for a delivery setting: [(name, number)]."""
+        return sorted((self.name_for(k), d[name]) for k, d in self.settings["own"].items() if name in d and k != but)
+
+    def delivery(self, name, rest):
+        """/tries, /switch, /floodtries and /floodafter: show one, or change it for one contact
+        or for all of them."""
+        low, top, words = DELIVERY[name]
+        w = rest.lower().split()
+        everyone = bool(w) and w[0] == "all"
+        w = w[1:] if everyone else w
+        if len(w) > 1 or w and not (w[0].isdecimal() and low <= int(w[0]) <= top):
+            n = DEFAULTS[name] or 2
+            raise Problem(f"Give a number from {low} to {top}, as in /{name} {n} for one contact, or /{name} all {n} for all.\n"
+                          "/target NAME selects the contact.")
+        who = key = ""
+        if not everyone and self.ears.cur:
+            a = self.whom()
+            if self.kind_of(a.key, a.who) == 2:
+                if w:
+                    raise Problem(f"{a.who} is a repeater, which doesn't accept messages.\n"
+                                  f"/target NAME selects a person, and /{name} all {w[0]} is for all contacts.")
+            elif w:
+                who, key = a.who, self.person_key(a.who)
+            elif a.key in self.contacts:
+                who, key = a.who, a.key
+        elif w and not everyone:
+            raise Problem(f"No contact is selected. Use /target NAME first, or /{name} all {w[0]} for all contacts.")
+        own, was = self.settings["own"], []
+        if w and everyone:
+            was = [x for x in self.differ(name) if x[1] != int(w[0])]
+            self.settings[name] = int(w[0])
+            for k in list(own):
+                own[k].pop(name, None)
+        elif w:
+            own.setdefault(key, {})[name] = int(w[0])
+            if int(w[0]) == self.settings[name]:
+                del own[key][name]
+        if w:
+            self.settings["own"] = {k: d for k, d in own.items() if d}
             self.save_settings()
-        self.say(f"   {words.format(self.settings[name])}")
+
+        def show(n):
+            return str(n) if n else "0 (never)"
+
+        def each(pairs):
+            bits = [f"{a} ({n})" for a, n in pairs]
+            return " and ".join([", ".join(bits[:-1]), bits[-1]] if len(bits) > 1 else bits)
+        now, every = self.limit(name, key), self.settings[name]
+        others = self.differ(name, key)
+        self.say(f"   {words}: {show(now)} for "
+                 + ("all contacts" if not key else f"{who} and all others" if now == every else f"{who}, {show(every)} for all others")
+                 + (f", except {each(others)}" if others else "") + ".")
+        if was:
+            self.say(f"   It replaces what was set separately for {each(was)}.")
 
     async def do_tries(self, rest):
-        self.number("tries", rest, 30, "Tries when a path is known: {}")
+        self.delivery("tries", rest)
 
     async def do_switch(self, rest):
-        self.number("switch", rest, 30, "Tries on the set path before rotating to other good paths: {}")
-
-    async def do_floodafter(self, rest):
-        if rest:
-            if not rest.isdigit() or int(rest) > 10:
-                raise Problem("Give a number from 0 (never) to 10, as in /floodafter 2")
-            self.settings["floodafter"] = int(rest)
-            self.save_settings()
-        n = self.settings["floodafter"]
-        self.say(f"   Floods after all paths fail: {n or '0 (never)'}")
+        self.delivery("switch", rest)
 
     async def do_floodtries(self, rest):
-        self.number("floodtries", rest, 10, "Floods when no path is known: {}")
+        self.delivery("floodtries", rest)
+
+    async def do_floodafter(self, rest):
+        self.delivery("floodafter", rest)
 
     # paths: the work is paths.py's
     def full_name(self, typed):
@@ -2344,7 +2412,8 @@ class App(st.Station, rm.Remote, sh.Sharing):
         self.files(work)
         self.say(f"   {self.name} {has} to {a.who}{late}"
                  + (f". Previously {before}." if before else "."))
-        self.say(f"   Messages to them go by flood, up to {self.settings['floodtries']} times each, until the radio learns a path "
+        n = self.limit("floodtries", key)
+        self.say(f"   Messages to them go by flood, up to {n} time{'s' if n != 1 else ''} each, until the radio learns a path "
                  "or you /set one.")
 
     # listening: the work is listen.py's
@@ -2711,6 +2780,9 @@ class App(st.Station, rm.Remote, sh.Sharing):
                  + (f" Monitoring: {self.ears.monitor}." if self.ears.monitor else ""))
         self.say(f"   Tries: {s['tries']}, rotating to other good paths after {s['switch']}. Floods: {s['floodtries']} with no path, "
                  f"{s['floodafter'] or 'none'} after paths fail.")
+        own = sorted((self.name_for(k), " ".join(f"/{n} {d[n]}" for n in DELIVERY if n in d)) for k, d in s["own"].items())
+        if own:
+            self.say("   Set separately: " + "; ".join(f"{who} ({what})" for who, what in own) + ".")
         self.say("   Sounds: " + {"on": "private messages and the current channel", "dm": "private messages only", "off": "none"}[s["sound"]]
                  + f". Volume: {s['volume']}.")
         inside = [self.contacts[k]["adv_name"] for k in self.logins if k in self.contacts]

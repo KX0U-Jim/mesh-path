@@ -5,6 +5,22 @@ the files from one version together. Messages, paths and settings are in other f
 over.
 
 
+Version 2.4, December 30, 2026
+
+New: delivery settings for each contact
+- /tries, /switch, /floodtries and /floodafter can now differ by contact:
+     /tries 15         for the contact that path commands apply to
+     /tries all 15     for all contacts, now and later. It replaces any set separately.
+     /tries            shows the setting, and any contacts that differ
+  /target selects a contact without changing the conversation. /status lists the contacts with
+  settings of their own.
+
+Changed
+- /tries 15 used to change the setting for everyone, and now changes it for one contact. The
+  same goes for the other three. The reply names who it applies to.
+- The settings you have now carry over, and apply to all contacts until you change one.
+
+
 Version 2.3, December 30, 2026
 
 mesh.py is now mesh-path.py. After copying the files, delete the old mesh.py, and from now on

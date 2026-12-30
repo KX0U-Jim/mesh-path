@@ -37,7 +37,7 @@ one line, kind "heard", each time one of their packets is overheard taking a pat
 and one line, kind "status", each time a path is made good, candidate or retired.
 """
 
-VERSION = "2.3"
+VERSION = "2.4"
 
 import datetime
 import json

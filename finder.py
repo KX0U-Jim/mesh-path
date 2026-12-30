@@ -14,7 +14,7 @@ Packets sent along a set path are ignored: they carry the hops remaining, which 
 intended route.
 """
 
-VERSION = "2.3"
+VERSION = "2.4"
 
 import heapq
 import math

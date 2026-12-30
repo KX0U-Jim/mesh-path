@@ -16,7 +16,7 @@ without /accept. Private messages are tied to the sender's key, so /trust can ac
 automatically. Nothing here posts a suggestion, or answers one on a channel, unasked.
 """
 
-VERSION = "2.3"
+VERSION = "2.4"
 
 import asyncio
 import re

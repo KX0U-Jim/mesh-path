@@ -2,7 +2,7 @@
 
 A terminal client for [MeshCore](https://github.com/meshcore-dev/MeshCore) companion radios, with path discovery and management built in. It keeps a record of the paths to and from each contact, and how well each one performs, so private messages can be delivered without flooding.
 
-**[Download mesh-path 2.3](https://github.com/KX0U-Jim/mesh-path/raw/main/mesh-path.zip)** · [User guide (PDF)](mesh-path%20User%20Guide.pdf) · [Release notes](RELEASE_NOTES.txt)
+**[Download mesh-path 2.4](https://github.com/KX0U-Jim/mesh-path/raw/main/mesh-path.zip)** · [User guide (PDF)](mesh-path%20User%20Guide.pdf) · [Release notes](RELEASE_NOTES.txt)
 
 ## What it does
 

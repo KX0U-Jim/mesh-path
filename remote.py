@@ -7,7 +7,7 @@ Designed by Jim Glover (KX0U) and written by Claude, Anthropic's AI. December 20
 This file isn't run by itself. Keep it in the same folder as mesh-path.py.
 """
 
-VERSION = "2.3"
+VERSION = "2.4"
 
 import asyncio
 import re

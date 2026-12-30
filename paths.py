@@ -49,7 +49,7 @@ COMMANDS = """N is a path's number from the list.
    python paths.py help                Show this list
 Add --who and part of a name to select a contact, such as --who bob"""
 
-VERSION = "2.3"
+VERSION = "2.4"
 
 import argparse
 import asyncio
