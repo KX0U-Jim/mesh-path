@@ -1,0 +1,180 @@
+mesh-path - release notes, newest first
+
+To update: /quit, copy all the new files over the old ones, and start mesh-path again. Keep
+the files from one version together. Messages, paths and settings are in other files, and carry
+over.
+
+
+Version 2.3, December 30, 2026
+
+mesh.py is now mesh-path.py. After copying the files, delete the old mesh.py, and from now on
+start the program with:
+     python mesh-path.py
+Messages, paths and settings carry over. If you start it from a shortcut or a script, change the
+name there too.
+
+New
+- /history * shows everything in the log, from every conversation. With | grep, it shows every
+  match: /history * | grep antenna. (/history all still shows the last 20.)
+- /volume sets the level of the sounds, from 0 to 100, and plays a sample. The default is 50. It
+  replaces SOUND_VOLUME inside the file, so if you had changed that, set it once here.
+- /clear clears the screen. The history is unaffected.
+- /kill cancels the private message being sent. Messages queued behind it still go out. During
+  /find try, it moves on to the next path. During /accept, it ends the test.
+
+Fixed
+- Requests to the analyzer are now always at least a second apart. The one for its link map
+  used to follow the request before it immediately.
+- /status said the analyzer had answered when it had refused the key.
+- After /set flood, nothing said when a flood had taught the radio a path, and /paths didn't show
+  the change until the next message.
+
+Changed
+- The program's messages and /help are rewritten to be more concise and to use standard
+  MeshCore terms, and the user guide is rewritten to match.
+- The program identifies itself to the analyzer as mesh-path.
+- path_test.py and find_path.py now hold only what mesh-path uses, about a fifth of their
+  former size, and no longer run by themselves. /find and /find try do their work. listen.py
+  and paths.py still run by themselves.
+- "paths.py import" is gone. It read results that only the old path_test.py produced.
+
+
+Version 2.2, December 30, 2026
+
+New: searching your messages
+- Add "| grep" and what to look for to /history. It works the same on Windows, Linux and Mac:
+     /history | grep antenna          in this conversation
+     /history sam | grep antenna      with Sam
+     /history all | grep antenna      in every conversation
+- It searches everything mesh.py has kept, not just the last 20, and shows the last 20 that
+  match. For more, give a number first: /history 100 | grep antenna
+- It takes regular expressions, -v for the messages without something, -C 2 for the 2 messages
+  before and after each match, and more than one grep. Dates, names and results such as "Not
+  delivered" count too. Capitals don't matter. /help history has more examples.
+- /history all, without a search, shows the latest from every conversation together.
+
+Fixed
+- /find didn't work for a repeater that isn't in your contacts. Now it looks the repeater up
+  in the analyzer, as /help find says.
+- /add with a colon in the note, such as "/add a1b2,c3d4 at 7:30", was refused.
+- /history with a name that ends in a number, such as WB0RLJ-7, took the 7 as how many
+  messages to show.
+- /to with a name that isn't in your contacts said only that no repeater matches.
+
+
+Version 2.1, December 24, 2026
+
+For mesh.py at both ends: one person suggests a path, and the other's mesh.py lists it, tries
+it and sets it. Nothing in the program is about any one person or place now. After updating,
+type /setup to give your analyzer key. The user guide still describes version 2.0.
+
+New: path suggestions
+- /post now sends just "Path suggestion for Sam Smith: e5f6,c3d4,a1b2". It can go to any
+  channel, as in "/post Public", or "/post private" for a private message.
+- When someone suggests a path to you that way, mesh.py puts it on your list and says so.
+  /accept tries it with one short private message, and sets it only if that's acknowledged.
+  That shows the path works in both directions. If it fails, your path stays as it was.
+- /trust NAME does that by itself for one person's private suggestions. Suggestions on a
+  channel always wait for you, since anyone can use any name there.
+
+New: people
+- /companions REPEATER lists who a repeater hears, other than repeaters. Add "all" to ask the
+  analyzer too, for a more complete list.
+- Type @ and a few letters from anywhere in a name, then Tab, to mention someone. It adds the
+  brackets: "@cab" and Tab can become "@[Cable] ".
+- When someone mentions you, the line stands out and the private message sound plays, even if
+  you're in another conversation. Muted channels stay quiet.
+
+Changed
+- The analyzer is used only with your own key for it, because its owners go by those. /setup
+  asks for the key, and keeps it in mesh_settings.json. Without one, everything else works,
+  and /find uses what your radio has heard.
+- /setup asks for your primary contact first, then a primary channel for path suggestions.
+  Every question shows an answer in brackets, and Enter always takes it: [none] means none.
+- sharing.py is a new file, and mesh.py needs it.
+
+
+Version 2.0, December 24, 2026
+
+mesh.py can now do what you'd otherwise open the phone app or web app for, so it can be your
+only MeshCore program. "mesh.py User Guide.pdf" explains it all, with every command.
+
+The first time you start it, it asks four questions: your home repeater, the channel to start
+in, whose paths you work on most, and your analyzer. If you've used an earlier version, it
+suggests answers, and Enter accepts each one. There's nothing to edit inside the files now, so
+everyone uses the same copy. station.py and remote.py are new files, and mesh.py needs them.
+
+New: your radio
+- /radio shows and changes the frequency, bandwidth, spreading factor and coding rate. It has
+  26 presets, such as "/radio us" and "/radio 500"; you can save your own; and /radio undo
+  goes back. It always asks first.
+- /advert sends a zero-hop or flood advert, now or on a timer. The timers use the same limits
+  as repeaters: 60 to 240 minutes for zero-hop, 3 to 168 hours for flood.
+- /name, /power, /position, /hash, /auto-add and /reboot.
+- --tcp connects to a radio on your network (Wi-Fi).
+
+New: contacts and channels
+- /contact, /remove-contact, /favorite and /share-contact. /contacts can list repeaters,
+  rooms, sensors and favorites too.
+- /add-contact also takes a link from a phone app, or a repeater's 4-digit ID.
+- /channels, /add-channel, /remove-channel and /share-channel, for # channels and private
+  ones.
+
+New: repeaters and rooms
+- /login, as a guest or an admin, with as many tries as you like. The password doesn't show,
+  and isn't saved.
+- /status NAME and /neighbors NAME show how a repeater is doing and what it hears.
+- /cmd NAME: COMMAND sends an admin command. /to NAME does the same for all you type. It asks
+  before a command that could cut the repeater off.
+- Room servers: read what's posted, and /to NAME posts there.
+- /trace tests a path in both directions, and shows the signal at every hop.
+- /find works for repeaters as well as people, and /find try uses traces for them.
+
+New: messages
+- /floodafter N floods a message after every try along its paths has failed. It's 0 (never)
+  until you change it.
+- The Tab key finishes the names of commands, contacts, channels and presets.
+
+Changed
+- /setup replaces the settings at the top of the files. /post goes to the channel you chose
+  there.
+
+
+Version 1.1, December 23, 2026
+
+New
+- /find works out paths worth trying to someone, from the analyzer's record of recent
+  packets and what your own radio has heard. It takes into account which way each link has
+  been seen working. "/find ann through dba3" suggests only paths by way of dba3.
+- /find try sends short messages along the suggestions, best first, until one gets through.
+  If none does, it asks the analyzer how far they got. Nothing is sent until you type it.
+- /find add puts a suggestion on the path list without trying it.
+- /node looks up a repeater or person in the analyzer by name or ID: when it was last heard,
+  when it first appeared, and how far away it is. If a repeater on your path list seems to
+  have been replaced, it gives you the /rename command.
+- mesh.py shows its version when it starts and in /status, and warns you if the files in the
+  folder come from different versions.
+- /version shows these notes for the version you're running; /version all shows every one.
+- finder.py is a new file. mesh.py needs it.
+
+
+Version 1.0, December 23, 2026
+
+The first numbered version, though copies from that day don't show a number. It has:
+- Chat on any channel your radio has, and private messages, with a history, alert sounds and
+  a "Heard by" line that grows as repeaters pass your message along.
+- Private messages that try your set path first, then your other good paths, or go by flood
+  when there's no path. Every try adds to the evidence about the path it used.
+- A path list for each person, both directions, with how well each path is doing. Paths are
+  learned by listening, and from the analyzer for messages that weren't flooded.
+- /my-contact-info and /add-contact, for trading contacts by email or text.
+Added late on December 23:
+- Typing stops when a message is full, with a countdown. A paste that's too long shows the
+  extra part in red, and can't be sent until it's shortened.
+- /add NAME: PATH adds a path for someone without switching to them.
+- /remove erases a path added by mistake.
+- /set flood clears someone's stored path, so messages flood until a new path is learned.
+- A repeater known only by the start of its ID shows as 9b? instead of ?.
+- Fixed: a path could go to the wrong person when one name is the start of another, as with
+  N3PAY and N3PAY-BBS.
+- Fixed: some packets from a person being followed with /target or /monitor weren't shown.

@@ -1,0 +1,15 @@
+# mesh-path's own data: private messages, the analyzer key, saved paths
+mesh_settings.json*
+mesh_messages.jsonl*
+paths.json*
+path_results.jsonl*
+listen_map.json*
+path_test_last_radio.txt
+*.lock
+*.bak
+*.tmp
+*.log
+
+# Python
+__pycache__/
+venv/
